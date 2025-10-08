@@ -1,0 +1,326 @@
+﻿@model SurveyApp.Models.ViewModel.FormViewModel
+
+<div class="mb-3">
+    <a class="btn btn-warning" asp-controller="Home" asp-action="Index">Back to list</a>
+</div>
+
+<div>
+    <h3>Create New Form</h3>
+
+    <form asp-action="Create" method="post" id="surveyForm">
+        @Html.AntiForgeryToken()
+
+        <div class="mb-3">
+            <label class="form-label">Survey Title</label>
+            <textarea class="form-control auto-resize" name="Title" required rows="1"></textarea>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Survey Description</label>
+            <textarea class="form-control auto-resize" name="Description" rows="2"></textarea>
+        </div>
+
+        <h4>Questions</h4>
+        <div id="questions"></div>
+
+        <div class="mb-3 d-flex gap-4">
+            <button type="button" class="btn btn-primary mb-3" id="addQuestion">+ Add Question</button>
+            <button type="submit" class="btn btn-success mb-3">Save Survey</button>
+            <button type="button" class="btn btn-info mb-3" id="previewBtn">Preview</button>
+        </div>
+    </form>
+</div>
+
+<!-- Preview Modal -->
+<div class="modal fade" id="previewModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Survey Preview</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="previewContent">
+                <!-- Preview content will be injected here -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <link rel="stylesheet" href="https://code.jquery.com/ui/1.13.2/themes/base/jquery-ui.css">
+    <script src="https://code.jquery.com/ui/1.13.2/jquery-ui.min.js"></script>
+
+    <style>
+        .auto-resize {
+            overflow-y: hidden; /* hide scroll until max height */
+            max-height: 200px; /* optional maximum height */
+        }
+
+        .question-block {
+            position: relative;
+            border-top: 3px solid #0d6efd;
+            border-left: 1px solid #ddd;
+            border-right: 1px solid #ddd;
+            border-bottom: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 1.5rem 1rem 1rem 1rem;
+            background: #fff;
+            margin-bottom: 2rem;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+        }
+
+        .drag-handle {
+            cursor: move;
+            position: absolute;
+            top: -14px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #f8f9fa;
+            border: 1px solid #ccc;
+            border-radius: 50%;
+            padding: .3rem .6rem;
+            font-size: .9rem;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .question-footer {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+
+        .form-switch {
+            padding-left: 2.5em;
+        }
+    </style>
+
+    <script>
+        let questionIndex = 0;
+
+        // Function to auto-resize a textarea
+        function autoResizeTextarea(textarea) {
+            textarea.style.height = 'auto'; // reset
+            textarea.style.height = textarea.scrollHeight + 'px'; // adjust to content
+        }
+
+        // Apply to existing and future textareas
+        $(document).on('input', '.auto-resize', function () {
+            autoResizeTextarea(this);
+        });
+
+        // Trigger resize for pre-filled textareas on page load
+        $(document).ready(function () {
+            $('.auto-resize').each(function () {
+                autoResizeTextarea(this);
+            });
+        });
+
+        // Function to add a question
+        function addQuestion() {
+            let questionHtml = `
+                <div class="question-block p-3 mb-3" data-index="${questionIndex}">
+                    <div class="drag-handle">☰</div>
+
+                    <div class="mb-2">
+                        <label class="form-label">Question Text</label>
+                        <textarea class="form-control auto-resize"
+                                  name="Questions[${questionIndex}].Text"
+                                  required rows="1"></textarea>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label">Answer Type</label>
+                        <select class="form-select answer-type"
+                                name="Questions[${questionIndex}].AnswerType"
+                                data-index="${questionIndex}">
+                            @foreach (var type in Html.GetEnumSelectList<SurveyApp.Common.Enums.AnswerType>())
+                            {
+                                    <option value="@type.Value">@type.Text</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="options-container" id="options-${questionIndex}" style="display:none;">
+                        <label class="form-label">Options</label>
+                        <div class="options-list"></div>
+                        <button type="button" class="btn btn-sm btn-secondary add-option"
+                                data-index="${questionIndex}">
+                            + Add Option
+                        </button>
+                    </div>
+
+                    <input type="hidden"
+                           name="Questions[${questionIndex}].Order"
+                           value="${questionIndex}"
+                           class="order-input" />
+
+                    <div class="question-footer">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox"
+                                   name="Questions[${questionIndex}].IsRequired"
+                                   id="required-${questionIndex}">
+                            <label class="form-check-label" for="required-${questionIndex}">Required</label>
+                        </div>
+
+                        <button type="button" class="btn btn-sm btn-outline-primary duplicate-question">
+                            Duplicate
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-danger delete-question">
+                            Delete
+                        </button>
+                    </div>
+                </div>
+            `;
+
+            $("#questions").append(questionHtml);
+            questionIndex++;
+        }
+
+        // Add first question on page load
+        $(document).ready(function () {
+            addQuestion();
+        });
+
+        // Add new question when clicking "+ Add Question"
+        $("#addQuestion").click(function () {
+            addQuestion();
+        });
+
+        const enumMap = {
+            MultipleChoice: 3,
+            Checkbox: 4,
+            Dropdown: 5
+        };
+
+        // Show/Hide options depending on AnswerType
+        $(document).on("change", ".answer-type", function () {
+            let index = $(this).data("index");
+            let val = parseInt($(this).val());
+
+            if (val === enumMap.MultipleChoice || val === enumMap.Checkbox || val === enumMap.Dropdown) {
+                $(`#options-${index}`).show();
+            } else {
+                $(`#options-${index}`).hide();
+            }
+        });
+
+        // Add option to a question
+        $(document).on("click", ".add-option", function () {
+            let qIndex = $(this).data("index");
+            let optCount = $(`#options-${qIndex} .options-list .option-input`).length;
+
+            let optionHtml = `
+                <div class="input-group mb-2 option-input">
+                    <input type="text" class="form-control"
+                           name="Questions[${qIndex}].Options[${optCount}].Value"
+                           placeholder="Option value" required />
+                    <button type="button" class="btn btn-outline-danger remove-option">X</button>
+                </div>
+            `;
+
+            $(`#options-${qIndex} .options-list`).append(optionHtml);
+        });
+
+        // Remove option
+        $(document).on("click", ".remove-option", function () {
+            $(this).closest(".option-input").remove();
+        });
+
+        // Remove question
+        $(document).on("click", ".delete-question", function () {
+            $(this).closest(".question-block").remove();
+            updateQuestionOrder();
+        });
+
+        // Duplicate question
+        $(document).on("click", ".duplicate-question", function () {
+            const original = $(this).closest(".question-block");
+            const clone = original.clone();
+
+            // update index
+            clone.attr("data-index", questionIndex);
+            clone.find("input, select, textarea").each(function () {
+                let name = $(this).attr("name");
+                if (name) {
+                    $(this).attr("name", name.replace(/\d+/, questionIndex));
+                }
+
+                let id = $(this).attr("id");
+                if (id) {
+                    $(this).attr("id", id.replace(/\d+/, questionIndex));
+                }
+            });
+
+            original.after(clone);
+            questionIndex++;
+            updateQuestionOrder();
+        });
+
+        // Make questions sortable by drag handle
+        $("#questions").sortable({
+            handle: ".drag-handle",
+            update: function () {
+                updateQuestionOrder();
+            }
+        });
+
+        // Function to update hidden order fields
+        function updateQuestionOrder() {
+            $("#questions .question-block").each(function (i, el) {
+                $(el).find(".order-input").val(i);
+            });
+        }
+
+        $("#previewBtn").click(function () {
+            let previewHtml = `
+                <h4>${$("textarea[name='Title']").val()}</h4>
+                <p>${$("textarea[name='Description']").val()}</p>
+                <hr/>
+            `;
+
+            $("#questions .question-block").each(function () {
+                let qText = $(this).find("textarea[name*='.Text']").val();
+                let answerType = $(this).find("select.answer-type").val();
+                let required = $(this).find("input[type='checkbox']").is(":checked") ? " *" : "";
+
+                previewHtml += `<div class="mb-3"><strong>${qText}${required}</strong><br/>`;
+
+                if (answerType == 1) { // e.g. Short Text
+                    previewHtml += `<input type="text" class="form-control"/>`;
+                }
+                else if (answerType == 2) { // Paragraph
+                    previewHtml += `<textarea class="form-control"></textarea>`;
+                }
+                else if (answerType == 3) { // Multiple Choice
+                    $(this).find(".option-input input").each(function () {
+                        previewHtml += `<div><input type="radio" name="q${qText}"/> ${$(this).val()}</div>`;
+                    });
+                }
+                else if (answerType == 4) { // Checkbox
+                    $(this).find(".option-input input").each(function () {
+                        previewHtml += `<div><input type="checkbox" name="q${qText}"/> ${$(this).val()}</div>`;
+                    });
+                }
+                else if (answerType == 5) { // Dropdown
+                    previewHtml += `<select class="form-select">`;
+                    $(this).find(".option-input input").each(function () {
+                        previewHtml += `<option>${$(this).val()}</option>`;
+                    });
+                    previewHtml += `</select>`;
+                }
+
+                previewHtml += `</div>`;
+            });
+
+            $("#previewContent").html(previewHtml);
+            $("#previewModal").modal("show");
+        });
+
+
+    </script>
+}

@@ -1,0 +1,51 @@
+﻿@model IEnumerable<SurveyApp.Models.ViewModel.FormViewModel>
+@{
+    ViewData["Title"] = "Home Page";
+}
+
+<div class="mb-4 float-end">
+    <a class="btn btn-primary" asp-controller="Form" asp-action="Create">Create New Form</a>
+</div>
+<div class="text-center">
+    <table class="table table-bordered">
+        <thead>
+            <tr>
+                <th>Sl.No</th>
+                <th>Title</th>
+                <th>Description</th>
+                <th>Created On</th>
+                <th>Published On</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (Model !=null && Model.Any())
+            {
+
+                foreach(var form in Model) {
+                    var index = 1;
+                    <tr>
+                        <td>@index</td>
+                        <td>@form.Title</td>
+                        <td>@form.Description</td>
+                        <td>23rd, September</td>
+                        <td>23rd, September</td>
+                        <td>
+                            <a asp-controller="Form" asp-action="Get" asp-route-id="@form.Id">View</a>
+                            <a asp-controller="Form" asp-action="Edit" asp-route-id="@form.Id">Edit</a>
+                        </td>
+
+                    </tr>
+                    index++;
+                }
+            } else 
+            {
+                <tr>
+                    <td colspan="6" class="text-center">No forms found.</td>
+                </tr>
+            }
+
+
+        </tbody>
+    </table>
+</div>
